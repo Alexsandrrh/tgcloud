@@ -1,6 +1,6 @@
 {
   "name": "@grammyjs/tgcloud",
-  "version": "0.4.0-tasks.1",
+  "version": "0.4.0-tasks.2",
   "description": "TypeScript, npm packages and grammY for Telegram Serverless (tgcloud) bots",
   "keywords": [
     "telegram",
@@ -45,6 +45,7 @@
   },
   "dependencies": {
     "@grammyjs/types": "^5.0.0",
+    "@standard-schema/spec": "^1.1.0",
     "esbuild": "^0.28.2"
   },
   "peerDependencies": {
