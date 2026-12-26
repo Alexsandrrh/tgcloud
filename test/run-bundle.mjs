@@ -46,7 +46,7 @@ await reminder({ chatId: 5 }, { task: { name: 'sendReminder', enqueued_at: 1, ru
 assert.deepEqual(calls.at(-1), ['sendMessage', { chat_id: 5, text: 'echo: sendReminder' }]);
 
 // Exercise the bundled implementation, including the platform's EndpointError.
-const { defineEndpoint } = await import(pathToFileURL(path.join(root, 'tgcloud/lib/vendor/grammyjs/tgcloud.js')).href);
+const { defineEndpoint, defineTask } = await import(pathToFileURL(path.join(root, 'tgcloud/lib/vendor/grammyjs/tgcloud.js')).href);
 const ctx = { initData: {} };
 const issues = [{ message: 'private' }];
 const schema = (validate) => ({ '~standard': { version: 1, vendor: 'test', validate } });
@@ -80,4 +80,22 @@ const outputOnly = defineEndpoint({
 }, ({ n }) => n);
 await assert.rejects(outputOnly({ n: -1 }, ctx), /Invalid endpoint output/);
 assert.deepEqual(reported, [issues, ctx]);
+const taskCtx = { task: { name: 'sendReminder', enqueued_at: 1, run_at: 2 } };
+const taskCalls = [];
+const taskHandler = async (value, context) => { taskCalls.push([value, context]); };
+assert.equal(defineTask(taskHandler), taskHandler);
+const task = defineTask({ inputSchema }, taskHandler);
+await assert.rejects(task({}, taskCtx), { message: 'Invalid task input' });
+assert.equal(taskCalls.length, 0);
+await task({ id: '42' }, taskCtx);
+assert.deepEqual(taskCalls, [[42, taskCtx]]);
+assert.equal(taskCalls[0][1], taskCtx);
+
+const asyncTask = defineTask({ inputSchema: schema(async ({ status }) => status
+  ? { value: { status: status.trim() } } : { issues }) }, taskHandler);
+await assert.rejects(asyncTask({}, taskCtx), { message: 'Invalid task input' });
+await asyncTask({ status: ' AVAILABLE ' }, taskCtx);
+assert.deepEqual(taskCalls.slice(1), [[{ status: 'AVAILABLE' }, taskCtx]]);
+const failed = defineTask({ inputSchema }, async () => { throw custom; });
+await assert.rejects(failed({ id: '1' }, taskCtx), (error) => error === custom);
 console.log('OK');

@@ -137,10 +137,27 @@ export interface TaskContext {
 
 export type Task<Input> = (input: Input, ctx: TaskContext) => void | Promise<void>;
 
+export interface TaskOptions<I extends StandardSchemaV1 = StandardSchemaV1> {
+  inputSchema: I;
+}
+
 /**
  * Default export of src/tasks/<name>.ts. Input comes from tasks.enqueue
  * or a schedule. Pass any required user or chat ID in the payload.
+ * With an input schema, the handler receives the validated, transformed payload.
+ * Invalid input rejects the task before the handler runs.
  */
-export function defineTask<Input extends object = Record<string, unknown>>(fn: Task<Input>): Task<Input> {
-  return fn;
+export function defineTask<Input extends object = Record<string, unknown>>(fn: Task<Input>): Task<Input>;
+export function defineTask<I extends StandardSchemaV1>(
+  options: TaskOptions<I>,
+  fn: Task<StandardSchemaV1.InferOutput<I>>,
+): Task<StandardSchemaV1.InferInput<I>>;
+export function defineTask(...args: [Task<never>] | [TaskOptions, Task<unknown>]): Task<never> {
+  if (args.length === 1) return args[0];
+  const [{ inputSchema }, handler] = args;
+  return async (input, ctx) => {
+    const result = await inputSchema['~standard'].validate(input);
+    if (result.issues) throw new Error('Invalid task input');
+    await handler(result.value, ctx);
+  };
 }

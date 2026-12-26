@@ -4,7 +4,7 @@ import { tasks as queue, TaskError } from 'sdk/tasks';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { eq, and, desc, count, type InferSelect, type InferInsert } from 'sdk/db';
 import { session, type Context, type SessionFlavor } from 'grammy';
-import { defineEndpoint, defineHandler } from '@grammyjs/tgcloud';
+import { defineEndpoint, defineHandler, defineTask, type TaskContext } from '@grammyjs/tgcloud';
 import { createBot, dbStorage } from '@grammyjs/tgcloud/grammy';
 import { todos, sessions } from '../schema.js';
 
@@ -82,3 +82,14 @@ const inputOnly = defineEndpoint({ inputSchema }, (id) => id.toFixed());
 assertType<Equals<Awaited<ReturnType<typeof inputOnly>>, string>>();
 // @ts-expect-error the handler must return the input type of the output schema
 defineEndpoint({ outputSchema }, async () => 'wrong');
+
+declare const setAppStatusInputSchema: StandardSchemaV1<
+  { status: string }, { status: 'AVAILABLE' | 'UPDATING' | 'MAINTENANCE' }
+>;
+const setStatus = defineTask({ inputSchema: setAppStatusInputSchema }, async ({ status }, ctx) => {
+  assertType<Equals<typeof status, 'AVAILABLE' | 'UPDATING' | 'MAINTENANCE'>>();
+  assertType<Equals<typeof ctx, TaskContext>>();
+});
+assertType<Equals<Parameters<typeof setStatus>[0], { status: string }>>();
+// @ts-expect-error the handler receives the transformed number, not the original object
+defineTask({ inputSchema }, ({ id }) => {});

@@ -237,6 +237,30 @@ The [platform](https://core.telegram.org/bots/serverless/) supplies task metadat
 in `ctx.task`, including `ctx.task.schedule` for scheduled runs. There is no
 caller in the context. Tasks run at most once without automatic retries.
 
+To validate the payload at runtime, pass a Standard Schema validator as
+`inputSchema`. The handler receives the parsed value, including any transformations,
+and the original task context. Both synchronous and asynchronous validators work.
+If validation reports issues, the task throws `Error('Invalid task input')` before
+the handler runs. The single-argument form still returns the handler unchanged.
+
+```ts
+// src/tasks/setAppStatus.ts
+import { defineTask } from '@grammyjs/tgcloud';
+import { z } from 'zod';
+import { setAppStatus } from '../lib/appStatus.js';
+
+const setAppStatusInputSchema = z.strictObject({
+  status: z.enum(['AVAILABLE', 'UPDATING', 'MAINTENANCE']),
+});
+
+export default defineTask(
+  { inputSchema: setAppStatusInputSchema },
+  async ({ status }) => {
+    await setAppStatus(status);
+  },
+);
+```
+
 ## Testing on the platform
 
 `npx tgcloud run handlers/message '{ chat: { id: 1 }, text: "hi" }'` runs your built modules in the cloud without deploying. Run `tgcloud-grammy build` first.
